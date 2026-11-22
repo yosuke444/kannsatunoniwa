@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>観察の庭</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<header id="top">
+  <div class="brand">観察の庭</div>
+  <div class="time">
+    <button id="bRew" class="btn icon" title="巻き戻し（←キー）">⏪</button>
+    <button id="bPlay" class="btn icon primary" title="再生／停止（スペースキー）">⏸</button>
+    <div class="seg" id="speeds"></div>
+  </div>
+  <div class="timeline">
+    <input type="range" id="tl" min="0" max="0" value="0" title="時間をさかのぼる">
+    <span id="clock">0:00</span>
+  </div>
+  <div class="pop" id="pop"></div>
+  <button id="bPanel" class="btn icon" title="パネルを開く／閉じる">☰</button>
+</header>
+
+<nav id="tools">
+  <button class="tool" data-tool="look"><span>👁</span>観察</button>
+  <button class="tool" data-tool="life"><span>🌱</span>生命</button>
+  <button class="tool" data-tool="land"><span>⛰</span>地形</button>
+  <button class="tool" data-tool="erase"><span>✖</span>消す</button>
+</nav>
+
+<section id="opts" class="card"></section>
+
+<aside id="panel" class="card">
+  <div class="tabs">
+    <button class="tab-b" data-tab="sp">生命</button>
+    <button class="tab-b" data-tab="fav">お気に入り</button>
+    <button class="tab-b" data-tab="ind">個体</button>
+  </div>
+  <div class="tab" id="tab-sp">
+    <div class="graph-wrap"><canvas id="graph"></canvas><span class="graph-note">個体数の推移（縦軸は対数）</span></div>
+    <div id="spList"></div>
+    <button id="bNewSp" class="btn wide primary">＋ 新しい生命をつくる</button>
+  </div>
+  <div class="tab" id="tab-fav"><div id="favList"></div></div>
+  <div class="tab" id="tab-ind"><div id="ind"></div></div>
+</aside>
+
+<div id="editor" class="modal" hidden>
+  <div class="sheet">
+    <div class="sheet-head"><h2 id="edTitle">生命をつくる</h2><button id="edX" class="btn icon" title="閉じる">✕</button></div>
+    <div class="sheet-body" id="edBody"></div>
+    <div class="sheet-foot">
+      <button id="edDel" class="btn danger">この種を消す</button>
+      <span class="grow"></span>
+      <button id="edCancel" class="btn">やめる</button>
+      <button id="edOk" class="btn primary">決定</button>
+    </div>
+  </div>
+</div>
+
+<div id="toasts"></div>
+
+<script src="js/data.js"></script>
+<script src="js/world.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/render.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
