@@ -69,6 +69,18 @@ function draw(selId, favSet) {
   // 画面内の範囲
   const x0 = -ox / z - 2, x1 = (R.w - ox) / z + 2, y0 = -oy / z - 2, y1 = (R.h - oy) / z + 2;
 
+  // 死骸
+  if (S.bodies.length) {
+    ctx.fillStyle = 'rgba(70,52,40,0.75)';
+    ctx.beginPath();
+    for (const b of S.bodies) {
+      if (b.x < x0 || b.x > x1 || b.y < y0 || b.y > y1) continue;
+      const r = Math.max(1.2, b.size * 0.4 * z);
+      ctx.rect(ox + b.x * z - r, oy + b.y * z - r * 0.6, r * 2, r * 1.2);
+    }
+    ctx.fill();
+  }
+
   // 種ごとにまとめて描く（描画命令を減らす）
   const nsp = S.species.length;
   const buckets = [];
@@ -101,6 +113,13 @@ function draw(selId, favSet) {
     if (outline) ctx.stroke();
   }
 
+  // 夜は暗く
+  const dark = (1 - S.env.sun) * 0.5;
+  if (dark > 0.01) {
+    ctx.fillStyle = 'rgba(8,14,40,' + dark.toFixed(3) + ')';
+    ctx.fillRect(0, 0, R.w, R.h);
+  }
+
   // お気に入り
   if (favs.length) {
     ctx.strokeStyle = '#ffd43b';
@@ -116,16 +135,16 @@ function draw(selId, favSet) {
   // 選択中の個体：視界と狙っている相手
   if (sel) {
     const px = ox + sel.x * z, py = oy + sel.y * z;
-    if (sel.vision > 0) {
+    if (sel.g.vision > 0) {
       ctx.strokeStyle = 'rgba(255,255,255,0.35)';
       ctx.lineWidth = 1.5;
       ctx.setLineDash([6, 6]);
-      ctx.beginPath(); ctx.arc(px, py, sel.vision * z, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(px, py, sel.g.vision * z, 0, Math.PI * 2); ctx.stroke();
       ctx.setLineDash([]);
     }
-    const g = sel.tgt || sel.mate;
+    const g = sel.foe || sel.tgt || sel.mate;
     if (g && !g.dead) {
-      ctx.strokeStyle = sel.tgt ? '#ff6b6b' : '#f783ac';
+      ctx.strokeStyle = sel.foe ? '#ffa94d' : sel.tgt ? '#ff6b6b' : '#f783ac';
       ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(ox + g.x * z, oy + g.y * z); ctx.stroke();
     }
@@ -150,7 +169,7 @@ function shapePath(ctx, shape, x, y, r, o) {
   if (shape === 0) { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, Math.PI * 2); return; }
   if (shape === 2) {
     // 進行方向を向いた三角
-    const hx = o.speed > 0 ? o.hx : 0, hy = o.speed > 0 ? o.hy : -1, k = r * 1.2;
+    const hx = o.g.speed > 0 ? o.hx : 0, hy = o.g.speed > 0 ? o.hy : -1, k = r * 1.2;
     ctx.moveTo(x + hx * k, y + hy * k);
     ctx.lineTo(x - hx * k * 0.7 - hy * k * 0.8, y - hy * k * 0.7 + hx * k * 0.8);
     ctx.lineTo(x - hx * k * 0.7 + hy * k * 0.8, y - hy * k * 0.7 - hx * k * 0.8);

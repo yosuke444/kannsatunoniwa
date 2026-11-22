@@ -112,6 +112,12 @@ input[type=range] { height: 32px; accent-color: #58a6ff; cursor: pointer; }
 .bar { height: 14px; background: var(--card2); border-radius: 7px; overflow: hidden; margin: 4px 0 10px; }
 .bar i { display: block; height: 100%; background: var(--accent); }
 .bar.age i { background: #a371f7; }
+.bar.hp i { background: #f85149; }
+.bar.stam i { background: #f0883e; }
+.bar.pain i { background: #db61a2; }
+.badges { min-height: 1.4em; margin: -4px 0 10px; color: var(--sub); line-height: 1.6; }
+#tab-ind h4 { margin: 16px 0 6px; font-size: 16px; }
+#env { color: var(--sub); white-space: nowrap; }
 .kv { display: grid; grid-template-columns: 6em 1fr; gap: 6px 10px; font-variant-numeric: tabular-nums; }
 .kv dt { color: var(--sub); }
 .kv dd { margin: 0; }

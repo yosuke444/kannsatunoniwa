@@ -258,6 +258,7 @@ function applyTool(sx, sy, first) {
       if (dx * dx + dy * dy <= r * r) { kill(o, '消された'); n++; }
     }
     if (n) S.orgs = S.orgs.filter(o => !o.dead);
+    if (U.eraseSp < 0) S.bodies = S.bodies.filter(b => (b.x - w.x) ** 2 + (b.y - w.y) ** 2 > r * r);
     return;
   }
   if (U.tool === 'life') {
@@ -281,7 +282,7 @@ function selectAt(sx, sy) {
   for (const o of S.orgs) {
     const d = Math.hypot(o.x - w.x, o.y - w.y) - o.size * 0.5;
     if (d > tol) continue;
-    const score = d - (o.speed > 0 ? 0.6 : 0); // 重なっていたら動く方を優先
+    const score = d - (o.g.speed > 0 ? 0.6 : 0); // 重なっていたら動く方を優先
     if (score < bs) { bs = score; best = o; }
   }
   U.sel = best ? best.id : 0;
@@ -354,18 +355,29 @@ function refreshFav() {
 }
 
 function orgState(o, s) {
-  if (o.speed === 0) {
-    if (o.tgt) return '🍽 触れたものを食べている';
-    if (o.photo > 0) return '☀ 光を浴びて育っている';
+  if (o.g.speed === 0) {
+    if (o.tgt) return o.tgt.body ? '🍄 死骸を分解している' : '🍽 触れたものを食べている';
+    if (o.g.photo > 0) return S.env.light > 0.05 ? '☀ 光を浴びて育っている' : '🌙 夜はじっと耐えている';
     return '… じっとしている';
   }
-  if (o.fleeing) return '💨 天敵から逃げている';
-  if (o.tgt) return '🍽 ' + S.species[o.tgt.sp].name + ' を狙っている';
+  if (o.foe) return o.foe.sp === o.sp ? '⚔ 恋敵と争っている' : '⚔ ' + S.species[o.foe.sp].name + ' と戦っている';
+  if (o.fleeing) return o.pain > painThr(o) ? '😣 痛くて逃げている' : '💨 天敵から逃げている';
+  if (o.tgt) return o.tgt.body ? '🍖 ' + S.species[o.tgt.sp].name + ' の死骸を食べている' : '🍽 ' + S.species[o.tgt.sp].name + ' を狙っている';
   if (o.mate) return '💕 相手に近づいている';
   if (o.hunting) return '🔍 食べ物を探している';
   if (o.seeking) return '🔍 相手を探している';
   if (!habitatFits(s.habitat, tileAt(o.x, o.y))) return '⚠ 住めない場所にいる';
+  if (o.resting) return '💤 休んでいる';
+  if (o.mom && !o.mom.dead) return '🐾 親についていく';
   return '🚶 ぶらぶらしている';
+}
+
+function bar(label, id, cls) {
+  return [h('div', null, label + ' ', h('span', { id: id })), h('div', { class: 'bar ' + (cls || '') }, h('i', { id: id + 'b' }))];
+}
+function setBar(id, v, max, text) {
+  $(id).textContent = text;
+  $(id + 'b').style.width = clamp(v / max * 100, 0, 100).toFixed(1) + '%';
 }
 
 let indKey = '';
@@ -398,32 +410,55 @@ function refreshInd() {
       S.favInfo.get(o.id).name = nameInp.value.trim();
       refreshFav(); indKey = ''; refreshInd();
     });
+    const genes = h('dl', { class: 'kv' });
+    for (const G of GENES) genes.append(h('dt', null, G.label), h('dd', { id: 'iGene' + G.k }));
     box.replaceChildren(
-      h('div', { class: 'ind-head' }, swatch(s), h('div', { class: 'nm', id: 'iName' }, orgName(o), h('small', null, s.name + '　ID ' + o.id))),
+      h('div', { class: 'ind-head' }, swatch(s), h('div', { class: 'nm', id: 'iName' }, orgName(o), h('small', { id: 'iSub' }))),
       h('div', { class: 'ind-btns' },
         h('button', { class: 'btn star' + (fav ? ' on' : ''), onclick: () => toggleFav(o) }, fav ? '★ お気に入り' : '☆ お気に入り'),
         h('button', { class: 'btn' + (U.follow ? ' on' : ''), title: 'Fキー', onclick: () => { U.follow = !U.follow; refreshInd(); } }, U.follow ? '🎯 追跡中' : '🎯 追いかける')),
       nameInp,
       h('div', { class: 'state', id: 'iState' }),
-      h('div', null, 'エネルギー ', h('span', { id: 'iE' })), h('div', { class: 'bar' }, h('i', { id: 'iEb' })),
-      h('div', null, '年齢 ', h('span', { id: 'iA' })), h('div', { class: 'bar age' }, h('i', { id: 'iAb' })),
+      h('div', { class: 'badges', id: 'iBadges' }),
+      ...bar('体力', 'iH', 'hp'),
+      ...bar('エネルギー', 'iE'),
+      ...(o.g.speed > 0 ? bar('スタミナ', 'iS', 'stam') : []),
+      ...bar('痛み', 'iP', 'pain'),
+      ...bar('年齢', 'iA', 'age'),
       h('dl', { class: 'kv' },
         h('dt', null, '世代'), h('dd', { id: 'iG' }),
-        h('dt', null, 'サイズ'), h('dd', null, o.size.toFixed(2)),
-        h('dt', null, '速さ'), h('dd', null, o.speed.toFixed(2) + ' マス/秒'),
-        h('dt', null, '視界'), h('dd', null, o.vision.toFixed(1) + ' マス'),
-        h('dt', null, '光合成'), h('dd', null, o.photo.toFixed(2)),
+        h('dt', null, '子の数'), h('dd', { id: 'iK' }),
+        h('dt', null, '苦手'), h('dd', { id: 'iM' }),
         h('dt', null, '生息地'), h('dd', null, HABITATS[s.habitat]),
-        h('dt', null, '増え方'), h('dd', null, REPROS[s.repro])),
-      h('p', { class: 'hint' }, 'サイズ・速さ・視界・光合成は、親からの突然変異で個体ごとに少しずつ違います。'),
+        h('dt', null, '活動'), h('dd', null, ACTIVES[s.active])),
+      h('h4', null, '遺伝した能力'),
+      genes,
+      h('p', { class: 'hint' }, '能力は両親から受け継ぎ、突然変異で個体ごとに少しずつ違います。サイズは大人になったときの大きさです。'),
     );
   }
   $('iState').textContent = orgState(o, s);
-  $('iE').textContent = Math.round(o.energy) + ' / ' + Math.round(o.maxE);
-  $('iEb').style.width = (o.energy / o.maxE * 100).toFixed(1) + '%';
-  $('iA').textContent = fmtTime(o.age) + ' / ' + fmtTime(o.maxAge);
-  $('iAb').style.width = Math.min(100, o.age / o.maxAge * 100).toFixed(1) + '%';
+  $('iSub').textContent = s.name + '　' + (SEX_MARK[o.sex] ? SEX_MARK[o.sex] + ' ' : '') + 'ID ' + o.id;
+  const bd = [];
+  if (o.age < o.maxAge * 0.2) bd.push('🐣 子ども');
+  else if (o.vigor < 1) bd.push('👴 老い');
+  if (o.preg > 0) bd.push('🤰 妊娠中（あと' + Math.ceil(o.preg / TPS) + '秒）');
+  if (o.tired) bd.push('😮‍💨 バテている');
+  if (o.poison > 0.01) bd.push('☠ 毒');
+  if (o.ill > 0) bd.push('🤒 病気');
+  if (o.immune > 0) bd.push('🛡 免疫あり');
+  if (o.resting) bd.push('💤 休息');
+  $('iBadges').textContent = bd.join('　');
+  setBar('iH', o.hp, o.maxHp, Math.round(o.hp) + ' / ' + Math.round(o.maxHp));
+  setBar('iE', o.energy, o.maxE, Math.round(o.energy) + ' / ' + Math.round(o.maxE));
+  if ($('iS')) setBar('iS', o.stam, 1, Math.round(o.stam * 100) + '%');
+  setBar('iP', o.pain, 1, o.pain < 0.05 ? 'なし' : o.pain > painThr(o) ? '強い（我慢の限界）' : Math.round(o.pain * 100) + '%');
+  setBar('iA', o.age, o.maxAge, fmtTime(o.age) + ' / ' + fmtTime(o.maxAge));
   $('iG').textContent = o.gen + ' 世代目';
+  $('iK').textContent = o.kidsN + ' 体';
+  const mem = [];
+  for (let i = 0; i < o.mem.length; i += 2) if (o.mem[i + 1] > 0.3 && S.species[o.mem[i]]) mem.push(S.species[o.mem[i]].name);
+  $('iM').textContent = mem.length ? mem.join('、') : 'なし';
+  for (const G of GENES) $('iGene' + G.k).textContent = (G.k === 'size' ? o.size.toFixed(2) + ' → ' : '') + (G.max > 20 ? Math.round(o.g[G.k]) : o.g[G.k].toFixed(2));
 }
 
 let lastGraph = 0;
@@ -433,6 +468,8 @@ function refreshUI(force) {
   tl.max = Math.max(0, S.snaps.length - 1);
   tl.value = S.rewoundTo >= 0 ? S.rewoundTo : tl.max;
   $('clock').textContent = fmtTime(S.tick);
+  const E = S.env;
+  $('env').textContent = E.day + '日目 ' + SEASONS[E.season] + ' ' + (E.night ? '🌙' : E.sun < 0.5 ? '🌅' : '☀');
   $('clock').classList.toggle('past', S.rewoundTo >= 0);
   $('pop').textContent = S.orgs.length + ' 体';
   if (U.tab === 'sp') {
@@ -513,6 +550,16 @@ function buildEditor() {
   body.append(h('h3', null, 'ステータス'), h('p', { class: 'ed-hint' }, '速さ0・光合成ありなら植物のように、速さあり・光合成ありなら「動く植物」になります。'));
   for (const f of STATS) body.append(sliderRow(f, d[f.k], v => { d[f.k] = v; }));
   body.append(h('div', { class: 'ed-line' }, h('span', null, '生息地'), segmented(HABITATS, d.habitat, i => { d.habitat = i; })));
+  body.append(h('div', { class: 'ed-line' }, h('span', null, '活動時間'), segmented(ACTIVES, d.active, i => { d.active = i; })),
+    h('p', { class: 'ed-hint' }, '活動時間の外は休み、動きが鈍く視界も狭くなります。夜は昼に活動する生命の視界が狭まります。'));
+
+  // 体
+  body.append(h('h3', null, '体'), h('p', { class: 'ed-hint' }, '体力（傷への強さ）はサイズで決まります。傷はエネルギーを使ってゆっくり治ります。'));
+  for (const f of BODY_STATS) {
+    body.append(sliderRow(f, d[f.k], v => { d[f.k] = v; }));
+    body.append(h('p', { class: 'ed-hint' }, f.hint));
+  }
+  body.append(h('div', { class: 'ed-line' }, h('span', null, '毒の効き方'), segmented(TOX_MODES, d.toxMode, i => { d.toxMode = i; })));
 
   // 食べるもの
   const diet = h('div', { class: 'chips' });
@@ -528,7 +575,10 @@ function buildEditor() {
     diet.append(c);
   }
   diet.append(selfChip);
-  body.append(h('h3', null, '食べるもの'), h('p', { class: 'ed-hint' }, '何も選ばなければ、光合成だけで生きます。'), diet,
+  const scavChip = h('button', { class: 'chip' + (d.scav ? ' on' : ''), type: 'button' }, '🍂 死骸（どの種でも）');
+  scavChip.onclick = () => { d.scav = d.scav ? 0 : 1; scavChip.classList.toggle('on', !!d.scav); };
+  diet.append(scavChip);
+  body.append(h('h3', null, '食べるもの'), h('p', { class: 'ed-hint' }, '選んだ種の死骸も食べます。何も選ばなければ、光合成だけで生きます。'), diet,
     h('div', { class: 'ed-line' }, h('span', null, '食べ方'), segmented(BITES, d.bite, i => { d.bite = i; hint.textContent = BITE_HINT[i]; })));
   const hint = h('p', { class: 'ed-hint' }, BITE_HINT[d.bite]);
   body.append(hint);
@@ -550,11 +600,13 @@ function buildEditor() {
     body.append(h('p', { class: 'ed-hint' }, f.hint));
   }
 
-  // 増え方
+  // 性と増え方
+  const sh = h('p', { class: 'ed-hint' }, SEX_HINT[d.sex]);
   const rh = h('p', { class: 'ed-hint' }, REPRO_HINT[d.repro]);
-  body.append(h('h3', null, '増え方'),
-    h('div', { class: 'ed-line' }, segmented(REPROS, d.repro, i => { d.repro = i; rh.textContent = REPRO_HINT[i]; })), rh);
-  for (const f of REPRO_FIELDS) body.append(sliderRow(f, d[f.k], v => { d[f.k] = v; }));
+  body.append(h('h3', null, '性と増え方'),
+    h('div', { class: 'ed-line' }, h('span', null, '性'), segmented(SEXES, d.sex, i => { d.sex = i; sh.textContent = SEX_HINT[i]; })), sh,
+    h('div', { class: 'ed-line' }, h('span', null, '生まれ方'), segmented(REPROS, d.repro, i => { d.repro = i; rh.textContent = REPRO_HINT[i]; })), rh);
+  for (const f of REPRO_FIELDS) { body.append(sliderRow(f, d[f.k], v => { d[f.k] = v; })); if (f.hint) body.append(h('p', { class: 'ed-hint' }, f.hint)); }
 }
 
 function saveEditor() {
