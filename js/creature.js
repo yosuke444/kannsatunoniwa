@@ -144,7 +144,7 @@ function restorePose() {}
 
 function gluMax(c) { return 0.5 * Math.pow(c.mass, 0.75); }
 function fatMax(c) { return c.genes.fatCap * c.mass * 10; }
-function bmr(c) { return 0.02 * Math.pow(c.mass, 0.75) * METAB; }
+function bmr(c) { return 0.02 * Math.pow(c.mass, 0.75) * METAB * (0.4 + 0.6 * c.genes.warm); } // 恒温の体ほど燃費が悪い
 function headPos(c) { return c.head.body.getPosition(); }
 
 // ---- 感じ方：体の状態から「つらさ」を測る ----
@@ -156,7 +156,7 @@ function drives(c) {
     thirst: clamp(1 - p.hyd, 0, 1),
     breath: clamp(1 - p.o2, 0, 1),
     pain: p.pain,
-    temp: clamp(Math.abs(p.temp - 37) / 6, 0, 1),
+    temp: g.warm >= 0.5 ? clamp(Math.abs(p.temp - 37) / 6, 0, 1) : clamp(Math.max(4 - p.temp, p.temp - 32, 0) / 6, 0, 1),
     full: clamp((fill - 0.85) / 0.15, 0, 1),
     tired: p.fatigue,
   };
@@ -542,11 +542,13 @@ function bodyTick(c, dt) {
   // 体温：作った熱と、まわりに逃げる熱
   const tEnv = headLiq === C_LAVA ? 400 : headLiq === C_WATER ? Math.min(E.temp, 18) : E.temp;
   const loss = (headLiq ? 0.06 : 0.02) / (1 + 2 * p.fat / (M * 10 + 1e-6));
-  let heat = 0.34 * Math.sqrt(cost / (bmr(c) * dt + 1e-6));
-  // 暑いと汗・あえぎで冷やす（水を使う）、寒いと震えて温める（糖を使う）
-  if (p.temp > 37.5) { const cool = 0.15 * (p.temp - 37.5); heat -= cool; p.hyd -= cool * 0.01 * dt; }
-  else if (p.temp < 36.5) { const sh = 0.1 * (36.5 - p.temp); heat += sh; p.glu -= sh * bmr(c) * dt; }
-  p.temp += (heat - loss * (p.temp - tEnv)) * dt;
+  if (g.warm >= 0.5) {
+    let heat = 0.34 * Math.sqrt(cost / (bmr(c) * dt + 1e-6));
+    // 暑いと汗・あえぎで冷やす（水を使う）、寒いと震えて温める（糖を使う）
+    if (p.temp > 37.5) { const cool = 0.15 * (p.temp - 37.5); heat -= cool; p.hyd -= cool * 0.01 * dt; }
+    else if (p.temp < 36.5) { const sh = 0.1 * (36.5 - p.temp); heat += sh; p.glu -= sh * bmr(c) * dt; }
+    p.temp += (heat - loss * (p.temp - tEnv)) * dt;
+  } else p.temp += (tEnv - p.temp) * 0.2 * dt;          // 変温：まわりの温度になる
   for (const pt of c.parts) if (liquidAt(pt.body.getPosition().x, pt.body.getPosition().y) === C_LAVA) { hurt(c, 0.3 * dt); p.temp += 3 * dt; }
   // 疲れ
   p.fatigue = clamp(p.fatigue + (cost / (bmr(c) * dt + 1e-6) - 2.5) * 0.05 * dt, 0, 1);
@@ -555,7 +557,7 @@ function bodyTick(c, dt) {
   if (p.hyd < 0.2) hurt(c, 0.02 * dt);
   if (p.o2 < 0.15) { p.brain -= 0.08 * dt; p.heart -= 0.03 * dt; }
   if (p.tox > 0.3) hurt(c, (p.tox - 0.3) * 0.05 * dt);
-  const dev = Math.abs(p.temp - 37);
+  const dev = g.warm >= 0.5 ? Math.abs(p.temp - 37) : Math.max(2 - p.temp, p.temp - 35, 0) + 5;
   if (dev > 5) hurt(c, (dev - 5) * 0.01 * dt);
   if (dev > 8) p.brain -= (dev - 8) * 0.02 * dt;
   // 痛み：いま傷ついている速さ＋残っている傷

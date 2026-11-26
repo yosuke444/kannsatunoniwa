@@ -72,6 +72,7 @@ const GENES = [
   { k: 'gill', label: 'えら', min: 0, max: 1, group: 'organ', hint: '水の中で息ができる' },
   { k: 'fatCap', label: '脂肪の蓄え', min: 0.02, max: 0.4, group: 'organ' },
   { k: 'voice', label: '声帯', min: 0, max: 1, group: 'organ', hint: '出せる音の幅。0なら声が出ない' },
+  { k: 'warm', label: '体温を保つ力', min: 0, max: 1, group: 'organ', hint: '高いと体温を一定に保つ（恒温）がエネルギーを多く使う。低いと体温がまわりと同じになる（変温）' },
   { k: 'photo', label: '光合成', min: 0, max: 1, group: 'organ', hint: '皮膚で光から糖を作る' },
   // 脳
   { k: 'intel', label: '知能', min: 0, max: 1, group: 'brain', hint: '学ぶ速さ・覚えておける量・先の予測・他者の予測・脳が使うエネルギーが決まる' },

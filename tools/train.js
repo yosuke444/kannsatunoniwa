@@ -17,7 +17,7 @@ const UPDATES = +process.argv[3] || 100;
 const OUT = process.argv[4] || path.join(__dirname, 'out_' + BODY + '.json');
 const TPL = { quad: 'grazer', biped: 'ape', swim: 'fish' }[BODY];
 const N_AGENTS = 8, BATCH = 2048, EPOCHS = 4, MB = 256, CLIP = 0.2, LR = 3e-4, GAMMA = 0.97, LAM = 0.95;
-let SIG = 0.35;
+let SIG = 0.35, CUR = 0;
 
 // ---- 訓練場：平らな土地と池。食べ物が多い ----
 function arena() {
@@ -105,6 +105,12 @@ function collect(agents) {
       c.drives = d;
       const d1 = nearestFood(c);
       if (c.cur.d0 < 12) r += clamp(c.cur.d0 - d1, -0.5, 0.5) * 0.5;
+      // 段階的な訓練：ときどき、目の前（だんだん遠く）に食べ物を置く
+      if (Math.random() < 0.01) {
+        const hp = headPos(c), dist = 0.3 + Math.min(4, CUR * 4);
+        const x = clamp(hp.x + c.dir * dist * Math.random(), 1, WORLD_W - 1);
+        makeItem(BODY === 'swim' ? 'leaf' : 'fruit', x, BODY === 'swim' ? hp.y : surfaceY(x) + 0.15, 0.25);
+      }
       c.ep.t += THINK_EVERY * DT;
       const done = c.dead || c.ep.t > 240;
       if (c.dead) r -= 5;
@@ -190,6 +196,7 @@ for (let u = 1; u <= UPDATES; u++) {
   const buf = collect(agents);
   update(buf);
   SIG = Math.max(0.15, SIG * 0.997);
+  CUR = Math.min(1, u / UPDATES * 1.5);
   if (u % 5 === 0) {
     const S = W.stats;
     console.log(`更新${u} 平均報酬${(S.r / S.n).toFixed(3)} 一生の平均${(S.len / Math.max(1, S.eps)).toFixed(1)}秒 死亡${S.deaths}/${S.eps} 食べた量${(S.eat / Math.max(1, S.eps) * 100).toFixed(2)}%体重 σ${SIG.toFixed(2)} ${((Date.now() - t0) / 1000).toFixed(0)}秒 ${JSON.stringify(S.cause)}`);
