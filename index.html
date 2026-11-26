@@ -27,8 +27,9 @@
 
 <nav id="tools">
   <button class="tool" data-tool="look"><span>👁</span>観察</button>
-  <button class="tool" data-tool="life"><span>🌱</span>生命</button>
+  <button class="tool" data-tool="life"><span>🧬</span>生命</button>
   <button class="tool" data-tool="land"><span>⛰</span>地形</button>
+  <button class="tool" data-tool="item"><span>🪨</span>物</button>
   <button class="tool" data-tool="erase"><span>✖</span>消す</button>
 </nav>
 
@@ -37,16 +38,20 @@
 <aside id="panel" class="card">
   <div class="tabs">
     <button class="tab-b" data-tab="sp">生命</button>
-    <button class="tab-b" data-tab="fav">お気に入り</button>
     <button class="tab-b" data-tab="ind">個体</button>
+    <button class="tab-b" data-tab="fav">★</button>
+    <button class="tab-b" data-tab="co">調整者</button>
+    <button class="tab-b" data-tab="log">記録</button>
   </div>
   <div class="tab" id="tab-sp">
-    <div class="graph-wrap"><canvas id="graph"></canvas><span class="graph-note">個体数の推移（縦軸は対数）</span></div>
+    <div class="graph-wrap"><canvas id="graph"></canvas><span class="graph-note">個体数の推移</span></div>
     <div id="spList"></div>
     <button id="bNewSp" class="btn wide primary">＋ 新しい生命をつくる</button>
   </div>
-  <div class="tab" id="tab-fav"><div id="favList"></div></div>
   <div class="tab" id="tab-ind"><div id="ind"></div></div>
+  <div class="tab" id="tab-fav"><div id="favList"></div></div>
+  <div class="tab" id="tab-co"><div id="co"></div></div>
+  <div class="tab" id="tab-log"><div id="logList"></div></div>
 </aside>
 
 <div id="editor" class="modal" hidden>
@@ -64,9 +69,15 @@
 
 <div id="toasts"></div>
 
-<script src="js/data.js"></script>
+<script src="lib/planck.min.js"></script>
+<script src="js/config.js"></script>
+<script src="js/nn.js"></script>
 <script src="js/world.js"></script>
+<script src="js/creature.js"></script>
+<script src="js/plants.js"></script>
 <script src="js/sim.js"></script>
+<script src="js/coord.js"></script>
+<script src="js/instincts.js"></script>
 <script src="js/render.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/main.js"></script>
